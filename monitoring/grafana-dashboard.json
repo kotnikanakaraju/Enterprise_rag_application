@@ -1,0 +1,22 @@
+{
+  "title": "Enterprise RAG Platform",
+  "panels": [
+    {
+      "title": "Request Rate by Service",
+      "type": "graph",
+      "targets": [{ "expr": "sum(rate(rag_platform_requests_total[5m])) by (service)" }]
+    },
+    {
+      "title": "p95 Latency",
+      "type": "graph",
+      "targets": [{ "expr": "histogram_quantile(0.95, rag_platform_request_latency_seconds_bucket)" }]
+    },
+    {
+      "title": "Service Health",
+      "type": "table",
+      "targets": [{ "expr": "up" }]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1
+}

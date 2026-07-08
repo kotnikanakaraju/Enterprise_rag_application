@@ -1,0 +1,105 @@
+version: "3.9"
+
+x-common-env: &common-env
+  ENVIRONMENT: development
+  LOG_LEVEL: INFO
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-change-me}
+  PINECONE_API_KEY: ${PINECONE_API_KEY}
+  PINECONE_ENVIRONMENT: ${PINECONE_ENVIRONMENT:-us-east-1}
+  PINECONE_INDEX_NAME: ${PINECONE_INDEX_NAME:-enterprise-rag-index}
+  PINECONE_CLOUD: ${PINECONE_CLOUD:-aws}
+  EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-openai}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+  EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+  OPENAI_API_KEY: ${OPENAI_API_KEY}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+  LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
+  LLM_MODEL: ${LLM_MODEL:-claude-sonnet-4-6}
+
+services:
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    ports: ["8000:8000"]
+    environment: *common-env
+    depends_on: [auth-service, ingestion-service, retrieval-service, llm-service]
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    ports: ["8001:8001"]
+    environment: *common-env
+
+  ingestion-service:
+    build:
+      context: .
+      dockerfile: services/ingestion-service/Dockerfile
+    ports: ["8002:8002"]
+    environment: *common-env
+    volumes:
+      - uploads-data:/data/uploads
+    depends_on: [chunking-service, embedding-service]
+
+  chunking-service:
+    build:
+      context: .
+      dockerfile: services/chunking-service/Dockerfile
+    ports: ["8003:8003"]
+    environment: *common-env
+
+  embedding-service:
+    build:
+      context: .
+      dockerfile: services/embedding-service/Dockerfile
+    ports: ["8004:8004"]
+    environment: *common-env
+
+  retrieval-service:
+    build:
+      context: .
+      dockerfile: services/retrieval-service/Dockerfile
+    ports: ["8005:8005"]
+    environment: *common-env
+    depends_on: [embedding-service]
+
+  llm-service:
+    build:
+      context: .
+      dockerfile: services/llm-service/Dockerfile
+    ports: ["8006:8006"]
+    environment: *common-env
+    depends_on: [retrieval-service]
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    ports: ["8007:8007"]
+    environment: *common-env
+
+  monitoring-service:
+    build:
+      context: .
+      dockerfile: services/monitoring-service/Dockerfile
+    ports: ["8008:8008"]
+    environment: *common-env
+    depends_on:
+      - api-gateway
+      - auth-service
+      - ingestion-service
+      - chunking-service
+      - embedding-service
+      - retrieval-service
+      - llm-service
+      - notification-service
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports: ["9090:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+
+volumes:
+  uploads-data:

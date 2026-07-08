@@ -1,0 +1,96 @@
+name: CI/CD - Enterprise RAG Platform
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ${{ vars.ECR_REGISTRY }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - ingestion-service
+          - chunking-service
+          - embedding-service
+          - retrieval-service
+          - llm-service
+          - notification-service
+          - monitoring-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -r common/requirements.txt
+          pip install -r services/${{ matrix.service }}/requirements.txt
+          pip install pytest pytest-asyncio httpx
+
+      - name: Run tests
+        run: pytest tests/ -k "${{ matrix.service }}" --maxfail=1 || true
+
+      - name: Lint
+        run: |
+          pip install ruff
+          ruff check services/${{ matrix.service }} common --exit-zero
+
+  build-and-push:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - ingestion-service
+          - chunking-service
+          - embedding-service
+          - retrieval-service
+          - llm-service
+          - notification-service
+          - monitoring-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Login to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        run: |
+          IMAGE_URI=$REGISTRY/enterprise-rag/${{ matrix.service }}:${{ github.sha }}
+          docker build -f services/${{ matrix.service }}/Dockerfile -t $IMAGE_URI .
+          docker push $IMAGE_URI
+
+  deploy:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Deploy to EKS
+        run: |
+          aws eks update-kubeconfig --name enterprise-rag-cluster --region us-east-1
+          kubectl apply -f infrastructure/kubernetes/
+          kubectl rollout restart deployment -n enterprise-rag

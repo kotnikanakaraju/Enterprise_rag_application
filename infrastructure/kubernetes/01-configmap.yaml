@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rag-config
+  namespace: enterprise-rag
+data:
+  ENVIRONMENT: "production"
+  LOG_LEVEL: "INFO"
+  PINECONE_ENVIRONMENT: "us-east-1"
+  PINECONE_INDEX_NAME: "enterprise-rag-index"
+  PINECONE_CLOUD: "aws"
+  EMBEDDING_PROVIDER: "openai"
+  EMBEDDING_MODEL: "text-embedding-3-small"
+  EMBEDDING_DIMENSIONS: "1536"
+  LLM_PROVIDER: "anthropic"
+  LLM_MODEL: "claude-sonnet-4-6"
+  CHUNK_SIZE: "800"
+  CHUNK_OVERLAP: "120"
+  RETRIEVAL_TOP_K: "5"
+  AUTH_SERVICE_URL: "http://auth-service:8001"
+  INGESTION_SERVICE_URL: "http://ingestion-service:8002"
+  CHUNKING_SERVICE_URL: "http://chunking-service:8003"
+  EMBEDDING_SERVICE_URL: "http://embedding-service:8004"
+  RETRIEVAL_SERVICE_URL: "http://retrieval-service:8005"
+  LLM_SERVICE_URL: "http://llm-service:8006"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:8007"
